@@ -1,0 +1,17 @@
+- name: Install Vault
+  ansible.builtin.import_tasks: install.yml
+
+- name: Create certificates
+  ansible.builtin.import_tasks: tls.yml
+
+- name: Trust the CA
+  ansible.builtin.import_tasks: trust.yml
+
+- name: Open the firewall
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: Configure Vault
+  ansible.builtin.import_tasks: configure.yml
+
+- name: Start Vault
+  ansible.builtin.import_tasks: service.yml

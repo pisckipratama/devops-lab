@@ -1,0 +1,21 @@
+- name: Install HAProxy
+  ansible.builtin.apt:
+    name: haproxy
+    update_cache: true
+    cache_valid_time: 3600
+
+# ufw is already on in Civo's Ubuntu image and only allows SSH.
+- name: Allow HTTP and HTTPS
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "{{ item }}"
+  loop:
+    - "80"
+    - "443"
+
+- name: Start HAProxy
+  ansible.builtin.systemd_service:
+    name: haproxy
+    state: started
+    enabled: true

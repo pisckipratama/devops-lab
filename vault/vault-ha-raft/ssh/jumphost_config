@@ -1,0 +1,27 @@
+# For the jumphost itself: copy to ~/.ssh/config there.
+# IPs come from `terraform output instances`. Update them if a VM is recreated.
+# Uses the jumphost's own key, and asks for the password if a VM doesn't accept it.
+# Get a VM's password on your Mac with: civo instance password <hostname>
+
+Host vault-01
+  HostName 10.10.20.4
+
+Host vault-02
+  HostName 10.10.20.6
+
+Host vault-03
+  HostName 10.10.20.7
+
+Host db-01
+  HostName 10.10.20.5
+
+Host app-01
+  HostName 10.10.20.3
+
+Host vault-haproxy
+  HostName CHANGE_ME
+
+Host vault-01 vault-02 vault-03 db-01 app-01 vault-haproxy
+  User civo
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes

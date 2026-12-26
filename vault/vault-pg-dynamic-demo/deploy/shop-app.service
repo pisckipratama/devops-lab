@@ -1,0 +1,23 @@
+[Unit]
+Description=shop-app demo (PostgreSQL credentials from Vault)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shopapp
+Group=shopapp
+WorkingDirectory=/opt/shop-app
+Environment=VAULT_ADDR=https://vault-lab.example.internal:8200
+Environment=NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/vault-lab-ca.crt
+Environment=PGHOST=10.10.20.20
+Environment=DB_ROLE=shop-rw
+ExecStart=/usr/bin/node /opt/shop-app/app.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

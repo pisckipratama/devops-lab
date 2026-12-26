@@ -1,0 +1,15 @@
+#!/bin/bash
+# Runs once as root when the VM is first created.
+# Creates an ed25519 SSH key for the login user, unless one already exists.
+set -euo pipefail
+
+user="${user}"
+home="$(getent passwd "$user" | cut -d: -f6)"
+group="$(id -gn "$user")"
+key="$home/.ssh/id_ed25519"
+
+install -d -m 700 -o "$user" -g "$group" "$home/.ssh"
+
+if [ ! -e "$key" ]; then
+  runuser -u "$user" -- ssh-keygen -q -t ed25519 -N "" -C "$user@$(hostname)" -f "$key"
+fi

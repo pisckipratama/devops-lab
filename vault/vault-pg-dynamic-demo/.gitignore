@@ -1,0 +1,4 @@
+node_modules/
+.env
+role_id
+secret_id

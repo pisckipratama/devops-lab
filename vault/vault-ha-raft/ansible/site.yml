@@ -1,0 +1,81 @@
+# Builds a highly available Vault cluster (Raft storage) behind a keepalived IP.
+#   ansible-playbook site.yml
+- name: Install and configure Vault
+  hosts: vault
+  become: true
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Check the inventory
+      ansible.builtin.assert:
+        that:
+          - node is defined
+          - groups['vault'] | map('extract', hostvars, 'node') | map('string') | unique | length == groups['vault'] | length
+          - groups['vault'] | map('extract', hostvars, 'ansible_host') | unique | length == groups['vault'] | length
+          - vault_vip not in (groups['vault'] | map('extract', hostvars, 'ansible_host'))
+        fail_msg: Every vault host needs its own ansible_host and node number, and none may use the keepalived IP.
+        quiet: true
+
+    - name: Look for existing Vault data
+      ansible.builtin.stat:
+        path: "{{ vault_data_dir }}/vault.db"
+      register: vault_existing_data
+
+    - name: Look for this playbook's marker
+      ansible.builtin.stat:
+        path: "{{ vault_config_dir }}/.managed-by-ansible"
+      register: vault_marker
+
+    - name: Stop if Vault was set up some other way
+      ansible.builtin.assert:
+        that: vault_marker.stat.exists or not vault_existing_data.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} already has Vault data that this playbook did not create.
+          Nothing was changed. Use new VMs, or remove that cluster yourself first.
+        quiet: true
+  roles:
+    - hosts
+    - vault
+
+# One node at a time, so the cluster stays available.
+- name: Restart running nodes whose Vault version or configuration changed
+  hosts: vault
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Restart and unseal
+      ansible.builtin.include_role:
+        name: vault
+        tasks_from: restart
+      when: vault_restart_needed | bool
+
+- name: Form the cluster
+  hosts: vault
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Initialise Vault on the first run
+      ansible.builtin.include_role:
+        name: vault
+        tasks_from: init
+
+    - name: Unseal Vault
+      ansible.builtin.include_role:
+        name: vault
+        tasks_from: unseal
+
+- name: Set up the keepalived IP
+  hosts: vault
+  become: true
+  any_errors_fatal: true
+  roles:
+    - keepalived
+
+- name: Check the result
+  hosts: vault
+  become: true
+  tasks:
+    - name: Check the cluster and keepalived address
+      ansible.builtin.include_role:
+        name: vault
+        tasks_from: verify

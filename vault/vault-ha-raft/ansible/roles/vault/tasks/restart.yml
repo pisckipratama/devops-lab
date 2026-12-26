@@ -1,0 +1,7 @@
+- name: Restart Vault
+  ansible.builtin.systemd_service:
+    name: vault
+    state: restarted
+
+- name: Unseal Vault
+  ansible.builtin.include_tasks: unseal.yml

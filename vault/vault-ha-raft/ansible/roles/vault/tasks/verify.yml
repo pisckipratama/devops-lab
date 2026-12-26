@@ -1,0 +1,32 @@
+- name: Ask each node who the leader is
+  ansible.builtin.uri:
+    url: "{{ vault_local_url }}/v1/sys/leader"
+    ca_path: "{{ vault_tls_dir }}/ca.crt"
+  register: vault_leader
+  until: vault_leader.status == 200 and vault_leader.json.leader_address | default('') | length > 0
+  retries: 15
+  delay: 2
+
+- name: Check that all nodes agree on one leader
+  ansible.builtin.assert:
+    that: groups['vault'] | map('extract', hostvars, ['vault_leader', 'json', 'leader_address']) | unique | length == 1
+    fail_msg: The nodes report different leaders, so they are not one cluster.
+    quiet: true
+  run_once: true
+
+- name: Reach Vault through the keepalived name, checking its certificate
+  ansible.builtin.uri:
+    url: "https://{{ vault_vip_fqdn }}:8200/v1/sys/health"
+    ca_path: "{{ vault_tls_dir }}/ca.crt"
+  register: vault_vip_health
+  until: vault_vip_health.status == 200
+  retries: 15
+  delay: 2
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg:
+      - "Vault is ready at https://{{ vault_vip_fqdn }}:8200"
+      - "Leader: {{ vault_leader.json.leader_address }}"
+      - "Unseal keys and root token: {{ vault_init_file }}. Move them somewhere safe."
+  run_once: true

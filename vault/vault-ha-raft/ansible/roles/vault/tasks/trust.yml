@@ -1,0 +1,13 @@
+- name: Add the CA to the system's trusted certificates
+  ansible.builtin.copy:
+    src: "{{ vault_secrets_dir }}/ca.crt"
+    dest: /usr/local/share/ca-certificates/vault-lab-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  register: vault_ca_trust
+
+- name: Update the trusted certificates
+  ansible.builtin.command: update-ca-certificates
+  when: vault_ca_trust is changed
+  changed_when: true

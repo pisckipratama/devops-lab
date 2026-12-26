@@ -1,0 +1,14 @@
+# Civo's cloud-init rebuilds /etc/hosts from its template at every boot,
+# so the entries have to be in both files.
+- name: Add the Vault names to /etc/hosts
+  ansible.builtin.blockinfile:
+    path: "{{ item }}"
+    marker: "# {mark} VAULT CLUSTER (managed by Ansible)"
+    block: |
+      {% for host in groups['vault'] %}
+      {{ hostvars[host]['ansible_host'] }} {{ hostvars[host]['vault_fqdn'] }}
+      {% endfor %}
+      {{ vault_vip }} {{ vault_vip_fqdn }}
+  loop:
+    - /etc/cloud/templates/hosts.debian.tmpl
+    - /etc/hosts

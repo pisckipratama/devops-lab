@@ -1,0 +1,42 @@
+- name: Install keepalived
+  ansible.builtin.apt:
+    name: keepalived
+
+- name: Allow keepalived traffic between Vault nodes
+  community.general.ufw:
+    rule: allow
+    proto: vrrp
+    from_ip: "{{ hostvars[item]['ansible_host'] }}"
+  loop: "{{ groups['vault'] | reject('equalto', inventory_hostname) }}"
+
+- name: Install the health check
+  ansible.builtin.copy:
+    src: vault-is-active.sh
+    dest: /usr/local/bin/vault-is-active.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+# keepalived only uses the first 8 characters.
+- name: Create or read the shared password
+  ansible.builtin.set_fact:
+    keepalived_password: "{{ lookup('ansible.builtin.password', vault_secrets_dir ~ '/keepalived.pass', length=8, chars=['ascii_letters', 'digits']) }}"
+  run_once: true
+  no_log: true
+
+- name: Write the keepalived configuration
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: keepalived -t -f %s
+  no_log: true
+  notify: Restart keepalived
+
+- name: Start keepalived
+  ansible.builtin.systemd_service:
+    name: keepalived
+    state: started
+    enabled: true

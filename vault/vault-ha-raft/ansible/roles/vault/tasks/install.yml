@@ -1,0 +1,35 @@
+- name: Install prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gpg
+      - python3-cryptography
+      - python3-debian
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add the HashiCorp apt repository
+  ansible.builtin.deb822_repository:
+    name: hashicorp
+    uris: https://apt.releases.hashicorp.com
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: main
+    signed_by: https://apt.releases.hashicorp.com/gpg
+  register: vault_repo
+
+- name: Refresh the package list
+  ansible.builtin.apt:
+    update_cache: true
+  when: vault_repo is changed
+
+- name: Install Vault
+  ansible.builtin.apt:
+    name: "vault={{ vault_version }}"
+    allow_change_held_packages: true
+  register: vault_package
+
+- name: Hold the Vault version
+  ansible.builtin.dpkg_selections:
+    name: vault
+    selection: hold

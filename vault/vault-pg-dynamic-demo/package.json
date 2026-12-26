@@ -1,0 +1,13 @@
+{
+  "name": "shop-app",
+  "version": "1.0.0",
+  "description": "Demo: PostgreSQL dynamic credentials from HashiCorp Vault",
+  "main": "app.js",
+  "private": true,
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

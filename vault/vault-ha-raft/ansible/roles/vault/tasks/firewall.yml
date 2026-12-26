@@ -1,0 +1,15 @@
+# ufw is already on in Civo's Ubuntu image and only allows SSH.
+- name: Allow the Vault API
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "8200"
+    from_ip: "{{ vault_client_cidr }}"
+
+- name: Allow cluster traffic between Vault nodes
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "8201"
+    from_ip: "{{ hostvars[item]['ansible_host'] }}"
+  loop: "{{ groups['vault'] | reject('equalto', inventory_hostname) }}"

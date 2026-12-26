@@ -1,0 +1,53 @@
+- name: Wait for Vault to answer
+  ansible.builtin.uri:
+    url: "{{ vault_local_url }}/v1/sys/seal-status"
+    ca_path: "{{ vault_tls_dir }}/ca.crt"
+  register: vault_status
+  until: vault_status.status == 200
+  retries: 30
+  delay: 2
+
+# Decided once, because vault_status changes while the block below runs.
+- name: Check whether any node is already initialised
+  ansible.builtin.set_fact:
+    vault_is_new: "{{ groups['vault'] | map('extract', hostvars, ['vault_status', 'json', 'initialized']) | select | length == 0 }}"
+
+- name: Initialise the first node
+  when: vault_is_new | bool
+  run_once: true
+  block:
+    # Make sure the keys can be saved before Vault shows them, once only.
+    - name: Prepare the file for the unseal keys, keeping a backup of any old one
+      ansible.builtin.copy:
+        content: "{}\n"
+        dest: "{{ vault_init_file }}"
+        mode: "0600"
+        backup: true
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Initialise Vault
+      ansible.builtin.uri:
+        url: "{{ vault_local_url }}/v1/sys/init"
+        method: PUT
+        body_format: json
+        body:
+          secret_shares: "{{ vault_key_shares }}"
+          secret_threshold: "{{ vault_key_threshold }}"
+        ca_path: "{{ vault_tls_dir }}/ca.crt"
+        timeout: 60
+      register: vault_init
+      no_log: true
+
+    - name: Save the unseal keys and root token
+      ansible.builtin.copy:
+        content: "{{ vault_init.json | to_nice_json }}\n"
+        dest: "{{ vault_init_file }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Unseal the first node, so the others can join it
+      ansible.builtin.include_tasks: unseal.yml

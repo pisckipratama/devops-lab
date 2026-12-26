@@ -1,0 +1,37 @@
+# --- Names and addresses ---
+vault_domain: pisckilab.internal
+vault_fqdn: "vault-{{ node }}.{{ vault_domain }}"
+vault_vip: 10.10.20.100
+vault_vip_prefix: 24
+vault_vip_fqdn: "vault.{{ vault_domain }}"
+vault_client_cidr: 10.10.20.0/24 # who may reach the Vault API
+
+# --- Vault ---
+vault_version: 2.2.3-1 # apt package version; held so apt upgrades don't change it
+vault_cluster_name: vault-lab
+vault_api_addr: "https://{{ vault_fqdn }}:8200"
+vault_cluster_addr: "https://{{ vault_fqdn }}:8201"
+vault_local_url: https://127.0.0.1:8200
+vault_key_shares: 5
+vault_key_threshold: 3
+
+vault_user: vault
+vault_group: vault
+vault_config_dir: /etc/vault.d
+vault_data_dir: /opt/vault/data
+vault_tls_dir: /opt/vault/tls
+
+# --- Certificates ---
+vault_ca_name: Vault Lab CA
+vault_ca_days: 3650
+vault_cert_days: 730
+vault_cert_renew: false # set with -e vault_cert_renew=true to reissue node certificates
+
+# --- Files kept on the machine that runs Ansible. NEVER commit or share these ---
+# CA private key, unseal keys, root token, keepalived password.
+vault_secrets_dir: "{{ inventory_dir }}/secrets"
+vault_init_file: "{{ vault_secrets_dir }}/vault-init.json"
+
+# --- keepalived ---
+keepalived_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+keepalived_router_id: 52

@@ -1,0 +1,27 @@
+# Managed by Ansible. Manual changes will be overwritten.
+ui            = true
+cluster_name  = "{{ vault_cluster_name }}"
+disable_mlock = true # recommended with Raft; these VMs have no swap
+
+api_addr     = "{{ vault_api_addr }}"
+cluster_addr = "{{ vault_cluster_addr }}"
+
+listener "tcp" {
+  address         = "0.0.0.0:8200"
+  cluster_address = "0.0.0.0:8201"
+  tls_cert_file   = "{{ vault_tls_dir }}/vault.crt"
+  tls_key_file    = "{{ vault_tls_dir }}/vault.key"
+  tls_min_version = "tls12"
+}
+
+storage "raft" {
+  path    = "{{ vault_data_dir }}"
+  node_id = "vault-{{ node }}"
+{% for host in groups['vault'] | reject('equalto', inventory_hostname) %}
+
+  retry_join {
+    leader_api_addr     = "{{ hostvars[host]['vault_api_addr'] }}"
+    leader_ca_cert_file = "{{ vault_tls_dir }}/ca.crt"
+  }
+{% endfor %}
+}

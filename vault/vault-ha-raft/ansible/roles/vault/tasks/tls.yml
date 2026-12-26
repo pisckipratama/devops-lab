@@ -1,0 +1,119 @@
+# The CA lives on the machine running Ansible. Each node creates its own private
+# key, which never leaves the node; only the signing request is sent to the CA.
+- name: Create the CA
+  delegate_to: localhost
+  become: false
+  run_once: true
+  block:
+    - name: Create the secrets directory
+      ansible.builtin.file:
+        path: "{{ vault_secrets_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Create the CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ vault_secrets_dir }}/ca.key"
+        type: ECC
+        curve: secp384r1
+        mode: "0600"
+
+    - name: Prepare the CA certificate request
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ vault_secrets_dir }}/ca.key"
+        common_name: "{{ vault_ca_name }}"
+        use_common_name_for_san: false
+        basic_constraints: ["CA:TRUE", "pathlen:0"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+        create_subject_key_identifier: true
+      register: vault_ca_csr
+      changed_when: false
+
+    - name: Create the CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ vault_secrets_dir }}/ca.crt"
+        csr_content: "{{ vault_ca_csr.csr }}"
+        privatekey_path: "{{ vault_secrets_dir }}/ca.key"
+        provider: selfsigned
+        selfsigned_not_after: "+{{ vault_ca_days }}d"
+        mode: "0644"
+
+- name: Create the certificate directory
+  ansible.builtin.file:
+    path: "{{ vault_tls_dir }}"
+    state: directory
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0700"
+
+- name: Create the node private key
+  community.crypto.openssl_privatekey:
+    path: "{{ vault_tls_dir }}/vault.key"
+    type: ECC
+    curve: secp256r1
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0600"
+  register: vault_tls_key
+
+# The keepalived name and IP are in every node's certificate, because whichever
+# node holds that IP is the one that answers the TLS connection.
+- name: Prepare the node certificate request
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ vault_tls_dir }}/vault.key"
+    common_name: "{{ vault_fqdn }}"
+    subject_alt_name:
+      - "DNS:{{ vault_fqdn }}"
+      - "DNS:{{ vault_vip_fqdn }}"
+      - DNS:localhost
+      - "IP:{{ ansible_host }}"
+      - "IP:{{ vault_vip }}"
+      - IP:127.0.0.1
+    key_usage: [digitalSignature]
+    key_usage_critical: true
+    extended_key_usage: [serverAuth, clientAuth]
+  register: vault_node_csr
+  changed_when: false
+
+- name: Look for an existing node certificate
+  ansible.builtin.stat:
+    path: "{{ vault_tls_dir }}/vault.crt"
+  register: vault_node_crt_file
+
+- name: Read the existing node certificate
+  ansible.builtin.slurp:
+    src: "{{ vault_tls_dir }}/vault.crt"
+  register: vault_node_crt
+  when: vault_node_crt_file.stat.exists
+
+- name: Sign the node certificate
+  community.crypto.x509_certificate_pipe:
+    content: "{{ (vault_node_crt.content | b64decode) if vault_node_crt_file.stat.exists else omit }}"
+    csr_content: "{{ vault_node_csr.csr }}"
+    provider: ownca
+    ownca_path: "{{ vault_secrets_dir }}/ca.crt"
+    ownca_privatekey_path: "{{ vault_secrets_dir }}/ca.key"
+    ownca_not_after: "+{{ vault_cert_days }}d"
+    force: "{{ vault_cert_renew | bool }}"
+  delegate_to: localhost
+  become: false
+  register: vault_node_signed
+
+- name: Install the node certificate
+  ansible.builtin.copy:
+    content: "{{ vault_node_signed.certificate }}"
+    dest: "{{ vault_tls_dir }}/vault.crt"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0644"
+  register: vault_tls_cert
+
+- name: Install the CA certificate
+  ansible.builtin.copy:
+    src: "{{ vault_secrets_dir }}/ca.crt"
+    dest: "{{ vault_tls_dir }}/ca.crt"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0644"

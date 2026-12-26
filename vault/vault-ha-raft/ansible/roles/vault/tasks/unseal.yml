@@ -1,0 +1,56 @@
+# The other nodes join by themselves (retry_join) and then report "initialized".
+- name: Wait until this node is part of the cluster
+  ansible.builtin.uri:
+    url: "{{ vault_local_url }}/v1/sys/seal-status"
+    ca_path: "{{ vault_tls_dir }}/ca.crt"
+  register: vault_status
+  until: vault_status.status == 200 and vault_status.json.initialized
+  retries: 60
+  delay: 2
+
+- name: Unseal this node
+  when: vault_status.json.sealed
+  block:
+    - name: Look for the unseal keys
+      ansible.builtin.stat:
+        path: "{{ vault_init_file }}"
+      delegate_to: localhost
+      become: false
+      register: vault_init_stat
+
+    - name: Stop if the unseal keys are not here
+      ansible.builtin.assert:
+        that: vault_init_stat.stat.exists
+        fail_msg: "{{ inventory_hostname }} is sealed and {{ vault_init_file }} is missing. Run `vault operator unseal` on it, then run this playbook again."
+        quiet: true
+
+    - name: Send the unseal keys
+      ansible.builtin.uri:
+        url: "{{ vault_local_url }}/v1/sys/unseal"
+        method: PUT
+        body_format: json
+        body:
+          key: "{{ item }}"
+        ca_path: "{{ vault_tls_dir }}/ca.crt"
+      loop: "{{ (lookup('ansible.builtin.file', vault_init_file) | from_json)['keys_base64'][:vault_status.json.t] }}"
+      no_log: true
+
+    - name: Wait until this node is unsealed
+      ansible.builtin.uri:
+        url: "{{ vault_local_url }}/v1/sys/seal-status"
+        ca_path: "{{ vault_tls_dir }}/ca.crt"
+      register: vault_unsealed
+      until: vault_unsealed.status == 200 and not vault_unsealed.json.sealed
+      retries: 30
+      delay: 2
+
+# 200 = active node, 429 = standby that knows the active node.
+- name: Wait until this node is healthy
+  ansible.builtin.uri:
+    url: "{{ vault_local_url }}/v1/sys/health"
+    ca_path: "{{ vault_tls_dir }}/ca.crt"
+    status_code: [200, 429]
+  register: vault_health
+  until: vault_health.status in [200, 429]
+  retries: 30
+  delay: 2

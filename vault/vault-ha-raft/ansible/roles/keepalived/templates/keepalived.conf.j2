@@ -1,0 +1,43 @@
+# Managed by Ansible. Manual changes will be overwritten.
+global_defs {
+  enable_script_security
+  script_user nobody
+}
+
+vrrp_script chk_vault_active {
+  script "/usr/local/bin/vault-is-active.sh"
+  interval 2
+  fall 2
+  rise 2
+  weight 20
+}
+
+# Same priority everywhere: the active Vault node gets +20 and takes the IP.
+vrrp_instance VAULT_VIP {
+  state BACKUP
+  interface {{ keepalived_interface }}
+  virtual_router_id {{ keepalived_router_id }}
+  priority 100
+  advert_int 1
+
+  # Unicast, because cloud networks usually block multicast.
+  unicast_src_ip {{ ansible_host }}
+  unicast_peer {
+{% for host in groups['vault'] | reject('equalto', inventory_hostname) %}
+    {{ hostvars[host]['ansible_host'] }}
+{% endfor %}
+  }
+
+  authentication {
+    auth_type PASS
+    auth_pass {{ keepalived_password }}
+  }
+
+  virtual_ipaddress {
+    {{ vault_vip }}/{{ vault_vip_prefix }}
+  }
+
+  track_script {
+    chk_vault_active
+  }
+}

@@ -1,0 +1,7 @@
+# Installs HAProxy. Its configuration is still the package default.
+#   ansible-playbook haproxy.yml
+- name: Install HAProxy
+  hosts: haproxy
+  become: true
+  roles:
+    - haproxy

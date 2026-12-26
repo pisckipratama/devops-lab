@@ -1,0 +1,14 @@
+- name: Write the Vault configuration
+  ansible.builtin.template:
+    src: vault.hcl.j2
+    dest: "{{ vault_config_dir }}/vault.hcl"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0640"
+  register: vault_config
+
+- name: Mark this node as managed by this playbook
+  ansible.builtin.copy:
+    content: "Set up by ansible/site.yml. Do not delete.\n"
+    dest: "{{ vault_config_dir }}/.managed-by-ansible"
+    mode: "0644"

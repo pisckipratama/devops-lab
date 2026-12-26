@@ -1,0 +1,20 @@
+- name: Start Vault
+  ansible.builtin.systemd_service:
+    name: vault
+    state: started
+    enabled: true
+  register: vault_service
+
+- name: Remember whether a restart is needed
+  ansible.builtin.set_fact:
+    vault_restart_needed: "{{ (vault_package is changed or vault_config is changed) and vault_service is not changed }}"
+
+# A reload picks up a new certificate without sealing Vault.
+- name: Load a renewed certificate
+  ansible.builtin.systemd_service:
+    name: vault
+    state: reloaded
+  when:
+    - vault_tls_cert is changed or vault_tls_key is changed
+    - vault_service is not changed
+    - not vault_restart_needed | bool
