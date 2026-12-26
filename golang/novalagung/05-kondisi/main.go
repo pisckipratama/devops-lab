@@ -19,7 +19,7 @@ func main() {
 	}
 
 	// 13.2 belajar varible temporary pada if-else
-	var point1 = 6840.0
+	var point1 = 6940.0
 
 	if percent := point1 / 100; percent >= 100 {
 		fmt.Printf("%.1f%s perfect!\n", percent, "%")
