@@ -1,0 +1,46 @@
+# Ansible runtime & temporary files
+*.retry
+.ansible/
+ansible_facts/
+*.log
+
+# Ansible Vault & secrets (never commit plaintext secrets or vault passwords)
+*vault_pass*
+*vault-pass*
+.vault_password
+.env
+*.pem
+*.key
+
+# Downloaded roles & collections (if managed via requirements.yml)
+# roles/*
+# !roles/custom_role/
+# collections/ansible_collections/
+
+# Testing & linting (Molecule, ansible-lint, pytest)
+.molecule/
+.cache/
+.pytest_cache/
+.tox/
+htmlcov/
+.coverage
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Vagrant / local dev VMs
+.vagrant/
+
+# OS & IDE files
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
