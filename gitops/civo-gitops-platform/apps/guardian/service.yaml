@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: guardian
+  namespace: guardian
+spec:
+  selector:
+    app: guardian
+  ports:
+    - port: 8080
+      targetPort: 8080

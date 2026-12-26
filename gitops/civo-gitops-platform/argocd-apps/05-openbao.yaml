@@ -1,0 +1,109 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: openbao
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: https://openbao.github.io/openbao-helm
+    chart: openbao
+    targetRevision: 0.29.4
+    helm:
+      valuesObject:
+        injector:
+          enabled: true
+        server:
+          extraSecretEnvironmentVars:
+            - envName: BAO_UNSEAL_KEY
+              secretName: openbao-unseal
+              secretKey: key
+          standalone:
+            enabled: true
+            config: |
+              ui = true
+              disable_mlock = true
+
+              listener "tcp" {
+                address         = "[::]:8200"
+                cluster_address = "[::]:8201"
+                tls_disable     = true
+              }
+
+              storage "file" {
+                path = "/openbao/data"
+              }
+
+              seal "static" {
+                current_key_id = "key-1"
+                current_key    = "env://BAO_UNSEAL_KEY"
+              }
+
+              # Declarative self-initialization (bootstraps KV v2, K8s auth, policies, and roles)
+              initialize "bootstrap" {
+                request "enable-kv" {
+                  operation = "update"
+                  path      = "sys/mounts/apps"
+                  data      = { type = "kv", options = { version = "2" } }
+                }
+                request "enable-kubernetes-auth" {
+                  operation = "update"
+                  path      = "sys/auth/kubernetes"
+                  data      = { type = "kubernetes" }
+                }
+                request "kubernetes-auth-config" {
+                  operation = "update"
+                  path      = "auth/kubernetes/config"
+                  data      = { kubernetes_host = "https://kubernetes.default.svc:443" }
+                }
+                request "policy-admin" {
+                  operation = "update"
+                  path      = "sys/policies/acl/admin"
+                  data      = {
+                    policy = <<-POL
+                      path "apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                      path "auth/kubernetes/role/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                      path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                      path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                    POL
+                  }
+                }
+                request "policy-guardian" {
+                  operation = "update"
+                  path      = "sys/policies/acl/guardian"
+                  data      = {
+                    policy = "path \"apps/data/guardian\" { capabilities = [\"read\"] }"
+                  }
+                }
+                request "role-admin" {
+                  operation = "update"
+                  path      = "auth/kubernetes/role/admin"
+                  data      = {
+                    bound_service_account_names      = "bao-admin"
+                    bound_service_account_namespaces = "openbao"
+                    token_policies                   = "admin"
+                    token_ttl                        = "1h"
+                  }
+                }
+                request "role-guardian" {
+                  operation = "update"
+                  path      = "auth/kubernetes/role/guardian"
+                  data      = {
+                    bound_service_account_names      = "guardian-sa"
+                    bound_service_account_namespaces = "guardian"
+                    token_policies                   = "guardian"
+                    token_ttl                        = "1h"
+                  }
+                }
+              }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openbao
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

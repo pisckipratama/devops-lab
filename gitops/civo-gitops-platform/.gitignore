@@ -1,0 +1,42 @@
+# Local .terraform directories (providers and modules cache)
+**/.terraform/*
+
+# .tfstate files (contain sensitive plaintext passwords, tokens, and kubeconfigs)
+*.tfstate
+*.tfstate.*
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Exclude all .tfvars files, which may contain sensitive tokens or IPs
+*.tfvars
+*.tfvars.json
+
+# Keep example tfvars files so teammates know required variables
+!*.tfvars.example
+
+# Ignore override files (local developer overrides)
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Ignore CLI configuration files
+.terraformrc
+terraform.rc
+
+# Ignore saved execution plans (contain plaintext secrets)
+*.tfplan
+
+# Security: Ignore generated kubeconfig and local credential files
+*kubeconfig*.yaml
+*kubeconfig*.yml
+kubeconfig
+*.pem
+*.key
+
+# OS & Editor clutter
+.DS_Store
+.idea/
+.vscode/

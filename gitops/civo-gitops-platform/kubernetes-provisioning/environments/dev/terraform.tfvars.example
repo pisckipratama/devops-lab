@@ -1,0 +1,3 @@
+region            = "JKT1"
+cluster_name      = "devops-lab-dev"
+my_public_ip_cidr = "0.0.0.0/0" # Replace with "$(curl -s ifconfig.me)/32" for tighter security

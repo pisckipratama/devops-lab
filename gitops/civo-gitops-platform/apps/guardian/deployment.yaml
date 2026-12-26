@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: guardian
+  namespace: guardian
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: guardian
+  template:
+    metadata:
+      labels:
+        app: guardian
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "guardian"
+        vault.hashicorp.com/agent-inject-secret-guardian.txt: "apps/data/guardian"
+        vault.hashicorp.com/agent-inject-template-guardian.txt: |
+          {{- with secret "apps/data/guardian" -}}
+          guardian_encryption_key:{{ .Data.data.guardian_encryption_key }}
+          guardian_message:{{ .Data.data.guardian_message }}
+          {{- end -}}
+    spec:
+      serviceAccountName: guardian-sa
+      containers:
+        - name: guardian
+          image: ghcr.io/s1ntaxe770r/guardian:v1.2
+          ports:
+            - containerPort: 8080
