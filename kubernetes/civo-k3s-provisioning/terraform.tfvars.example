@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars, which is ignored by Git.
+
+# Your public IP, from: curl -4 -s https://ifconfig.me
+api_allowed_cidrs = ["203.0.113.10/32"]
+
+# Uncomment to expose an ingress controller to the internet.
+# web_allowed_cidrs = ["0.0.0.0/0"]
