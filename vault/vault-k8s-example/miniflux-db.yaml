@@ -1,0 +1,29 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: miniflux-db
+  namespace: demo-dynamic
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+  storage:
+    size: 5Gi
+  bootstrap:
+    initdb:
+      database: miniflux
+      owner: miniflux_owner
+  postgresql:
+    pg_hba:
+      - hostnossl miniflux all all reject
+      - hostssl miniflux vault_miniflux all scram-sha-256
+      - hostssl miniflux +miniflux_owner all scram-sha-256
+  managed:
+    services:
+      additional:
+        - selectorType: rw
+          serviceTemplate:
+            metadata:
+              name: miniflux-db-vault
+            spec:
+              type: LoadBalancer
+              loadBalancerSourceRanges: [CHANGE_ME/32]
